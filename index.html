@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verkauf Kg-Ware</title>
+<style>
+body { font-family: Arial, sans-serif; padding: 20px; background: #f0f2f5; }
+.container { max-width: 700px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+h1 { text-align:center; color:#333; }
+label { display:block; margin-top: 10px; font-weight: bold; }
+input { padding: 4px; font-size: 14px; border-radius: 4px; border:1px solid #ccc; margin-bottom:4px; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.kg-row { display: flex; gap: 5px; align-items: center; margin-bottom:2px; }
+.kg-row input { width: 60px; }
+.kg-row .palletInput { width: 40px; }
+.kg-row button { padding: 2px 6px; font-size: 12px; }
+.result { font-weight: bold; margin-top: 10px; font-size: 16px; color:#2e7d32; }
+#addKg, #printBtn { margin-top: 10px; padding: 6px 10px; font-size:14px; border:none; border-radius:5px; cursor:pointer; }
+#addKg { background-color:#1976d2; color:white; }
+#printBtn { background-color:#388e3c; color:white; float:right; }
+
+#printDate { text-align:right; font-size:14px; margin-bottom:5px; }
+
+@media print {
+  body { background: white; padding:0; }
+  .container { box-shadow:none; max-width:100%; padding:0; }
+
+  /* Nur Tabelle, Kunde und Datum sichtbar */
+  #addKg, #printBtn, .removeBtn, #pricePerKg, label, .kg-row, .result { display:none; }
+  #customerName { display:block; font-weight:bold; margin-bottom:5px; border:none; font-size:16px; }
+  #printDate { display:block; text-align:right; font-size:14px; margin-bottom:5px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top:5px; }
+  table th, table td { border: 1px solid black; padding: 5px; text-align: left; }
+  table th { background: #e0e0e0; font-weight: bold; border-bottom: 2px solid black; }
+
+  #totals { font-weight: bold; font-size:16px; margin-top:10px; }
+  #totals div { margin-bottom:3px; }
+}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1976d2">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js');
+    });
+  }
+</script>
+
+</head>
+<body>
+<div class="container">
+<h1>Verkauf Kg-Ware</h1>
+
+<div id="printDate"></div>
+
+<form id="kgForm">
+  <label>Kundenname:</label>
+  <input type="text" id="customerName" placeholder="Name des Kunden">
+
+  <label>Kg und Zahl:</label>
+  <div id="kgInputs">
+    <div class="kg-row">
+      <input type="number" min="0" step="0.01" class="kgInput" placeholder="Kg">
+      <input type="number" class="palletInput" placeholder="Nr">
+      <button type="button" class="removeBtn">❌</button>
+    </div>
+  </div>
+  <button type="button" id="addKg">➕ Weitere Zeile</button>
+
+  <label>Preis pro Kg (€):</label>
+  <input type="number" id="pricePerKg" min="0" step="0.01" value="0">
+
+  <div class="result">Gesamt Kg: <span id="totalKg">0</span> kg</div>
+  <div class="result">Gesamtpreis: <span id="totalPrice">0.00</span> €</div>
+
+  <button type="button" id="printBtn">🖨️ Drucken</button>
+</form>
+</div>
+
+<script>
+const kgInputsDiv = document.getElementById('kgInputs');
+const addKgBtn = document.getElementById('addKg');
+const totalKgSpan = document.getElementById('totalKg');
+const totalPriceSpan = document.getElementById('totalPrice');
+const pricePerKgInput = document.getElementById('pricePerKg');
+const printDateDiv = document.getElementById('printDate');
+
+// Datum automatisch eintragen
+function updateDate() {
+  const date = new Date();
+  printDateDiv.textContent = "Datum: " + date.toLocaleDateString();
+}
+updateDate();
+
+// Berechnung
+function calculateTotals() {
+  let totalKg = 0;
+  document.querySelectorAll('.kgInput').forEach(input => {
+    totalKg += parseFloat(input.value) || 0;
+  });
+  totalKgSpan.textContent = totalKg.toFixed(2);
+
+  const pricePerKg = parseFloat(pricePerKgInput.value) || 0;
+  totalPriceSpan.textContent = (totalKg * pricePerKg).toFixed(2);
+}
+
+// Listener für Zeilen
+function attachListeners(row) {
+  row.querySelectorAll('.kgInput, .palletInput').forEach(input => input.addEventListener('input', calculateTotals));
+  row.querySelector('.removeBtn').addEventListener('click', () => {
+    row.remove();
+    calculateTotals();
+  });
+}
+
+// Erste Zeile vorbereiten
+document.querySelectorAll('.kg-row').forEach(row => attachListeners(row));
+
+// Neue Zeile hinzufügen
+addKgBtn.addEventListener('click', () => {
+  const newRow = document.createElement('div');
+  newRow.classList.add('kg-row');
+  newRow.innerHTML = `
+    <input type="number" min="0" step="0.01" class="kgInput" placeholder="Kg">
+    <input type="number" class="palletInput" placeholder="Nr">
+    <button type="button" class="removeBtn">❌</button>
+  `;
+  kgInputsDiv.appendChild(newRow);
+  attachListeners(newRow);
+});
+
+// Listener für Preis pro Kg
+pricePerKgInput.addEventListener('input', calculateTotals);
+
+// Drucken
+document.getElementById('printBtn').addEventListener('click', () => {
+  // Tabelle erstellen/aktualisieren
+  let table = document.getElementById('printTable');
+  if(!table){
+    table = document.createElement('table');
+    table.id = 'printTable';
+    const thead = document.createElement('thead');
+    thead.innerHTML = `<tr><th>Kg</th><th>Nr</th></tr>`;
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    table.appendChild(tbody);
+    document.querySelector('.container').appendChild(table);
+  }
+  const tbody = table.querySelector('tbody');
+  tbody.innerHTML = '';
+  document.querySelectorAll('.kg-row').forEach(row => {
+    const kg = row.querySelector('.kgInput').value;
+    const num = row.querySelector('.palletInput').value;
+    if(kg || num){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${kg || ''}</td><td>${num || ''}</td>`;
+      tbody.appendChild(tr);
+    }
+  });
+
+  // Summen unten
+  let totalsDiv = document.getElementById('totals');
+  if(!totalsDiv){
+    totalsDiv = document.createElement('div');
+    totalsDiv.id = 'totals';
+    document.querySelector('.container').appendChild(totalsDiv);
+  }
+  totalsDiv.innerHTML = `
+    <div>Gesamt Kg: ${totalKgSpan.textContent} kg</div>
+    <div>Preis pro Kg: ${parseFloat(pricePerKgInput.value || 0).toFixed(2)} €</div>
+    <div>Gesamtpreis: ${totalPriceSpan.textContent} €</div>
+  `;
+
+  window.print();
+});
+
+// Initial
+calculateTotals();
+</script>
+</body>
+</html>
